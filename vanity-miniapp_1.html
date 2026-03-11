@@ -1,0 +1,1177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>VanityGen</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+
+<style>
+  :root {
+    --bg:        #0a0a0f;
+    --surface:   #111118;
+    --card:      #16161f;
+    --border:    #ffffff12;
+    --accent:    #00f5c4;
+    --accent2:   #7b61ff;
+    --warn:      #ff6b35;
+    --text:      #e8e8f0;
+    --muted:     #6b6b80;
+    --success:   #00e676;
+    --radius:    14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Animated grid bg ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--border) 1px, transparent 1px),
+      linear-gradient(90deg, var(--border) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+    animation: gridDrift 20s linear infinite;
+  }
+  @keyframes gridDrift {
+    from { background-position: 0 0; }
+    to   { background-position: 40px 40px; }
+  }
+
+  body::after {
+    content: '';
+    position: fixed;
+    top: -40%;
+    left: -20%;
+    width: 80vw;
+    height: 80vw;
+    background: radial-gradient(circle, #7b61ff18 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+    animation: orb 12s ease-in-out infinite alternate;
+  }
+  @keyframes orb {
+    from { transform: translate(0,0) scale(1); }
+    to   { transform: translate(20vw, 10vh) scale(1.2); }
+  }
+
+  /* ── Layout ── */
+  #app {
+    position: relative;
+    z-index: 1;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 16px 16px 80px;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0 20px;
+  }
+  .logo {
+    font-size: 20px;
+    font-weight: 800;
+    letter-spacing: -0.5px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .logo span { font-family: 'Space Mono', monospace; font-size: 10px; display: block; -webkit-text-fill-color: var(--muted); letter-spacing: 2px; margin-top: -2px; }
+
+  .tg-user {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 6px 12px 6px 6px;
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .tg-avatar {
+    width: 26px; height: 26px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent2), var(--accent));
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: white;
+  }
+
+  /* ── Tier tabs ── */
+  .tier-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 4px;
+    margin-bottom: 20px;
+    gap: 4px;
+  }
+  .tier-tab {
+    padding: 10px;
+    border-radius: 10px;
+    border: none;
+    cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    transition: all 0.2s;
+    background: transparent;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .tier-tab.active {
+    background: var(--card);
+    color: var(--text);
+    box-shadow: 0 2px 12px #00000040;
+  }
+  .tier-tab.active.vanity { color: var(--accent); }
+  .badge {
+    background: var(--accent2);
+    color: white;
+    font-size: 9px;
+    padding: 2px 6px;
+    border-radius: 50px;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Cards ── */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 14px;
+    position: relative;
+    overflow: hidden;
+  }
+  .card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--accent2), transparent);
+    opacity: 0.4;
+  }
+  .card-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  /* ── Network selector ── */
+  .network-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .net-btn {
+    padding: 12px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s;
+  }
+  .net-btn:active { transform: scale(0.97); }
+  .net-btn.selected {
+    border-color: var(--accent);
+    background: #00f5c415;
+    color: var(--accent);
+  }
+  .net-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* ── Input ── */
+  .input-wrap { position: relative; margin-bottom: 12px; }
+  .input-label {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    display: block;
+  }
+  input[type="text"] {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  input[type="text"]:focus { border-color: var(--accent2); }
+  input[type="text"]::placeholder { color: var(--muted); }
+  .input-hint {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+    font-family: 'Space Mono', monospace;
+  }
+  .char-count {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 11px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    pointer-events: none;
+  }
+
+  /* ── Position selector ── */
+  .pos-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+  .pos-btn {
+    padding: 8px 4px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--muted);
+    cursor: pointer;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    transition: all 0.15s;
+  }
+  .pos-btn.selected { border-color: var(--accent2); color: var(--accent2); background: #7b61ff15; }
+
+  /* ── Difficulty bar ── */
+  .diff-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .diff-label { font-size: 11px; color: var(--muted); white-space: nowrap; }
+  .diff-bar-wrap { flex: 1; height: 4px; background: var(--surface); border-radius: 4px; overflow: hidden; }
+  .diff-bar { height: 100%; border-radius: 4px; transition: width 0.4s, background 0.4s; }
+  .diff-val { font-size: 11px; font-family: 'Space Mono', monospace; color: var(--muted); white-space: nowrap; }
+
+  /* ── Primary button ── */
+  .btn-primary {
+    width: 100%;
+    padding: 16px;
+    border-radius: var(--radius);
+    border: none;
+    cursor: pointer;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.5px;
+    position: relative;
+    overflow: hidden;
+    transition: transform 0.1s, opacity 0.2s;
+    background: linear-gradient(135deg, var(--accent2), #a855f7);
+    color: white;
+  }
+  .btn-primary.free-tier { background: linear-gradient(135deg, #334155, #475569); }
+  .btn-primary:active { transform: scale(0.98); }
+  .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-primary .btn-shine {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(105deg, transparent 40%, #ffffff20 50%, transparent 60%);
+    transform: translateX(-100%);
+    animation: shine 3s infinite;
+  }
+  @keyframes shine {
+    0%   { transform: translateX(-100%); }
+    30%  { transform: translateX(100%); }
+    100% { transform: translateX(100%); }
+  }
+
+  .btn-stop {
+    width: 100%;
+    padding: 14px;
+    border-radius: var(--radius);
+    border: 1px solid var(--warn);
+    background: #ff6b3515;
+    color: var(--warn);
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    margin-top: 10px;
+  }
+
+  /* ── Progress ── */
+  .progress-card {
+    display: none;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 14px;
+    text-align: center;
+  }
+  .progress-card.visible { display: block; }
+  .progress-spinner {
+    width: 48px; height: 48px;
+    border: 3px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin: 0 auto 14px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .progress-text { font-family: 'Space Mono', monospace; font-size: 12px; color: var(--muted); line-height: 1.8; }
+  .progress-attempts { font-size: 22px; font-weight: 800; color: var(--accent); font-family: 'Space Mono', monospace; margin: 6px 0; }
+
+  /* ── Result card ── */
+  .result-card {
+    display: none;
+    background: var(--card);
+    border: 1px solid #00f5c430;
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 14px;
+    animation: slideUp 0.4s ease;
+  }
+  .result-card.visible { display: block; }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(16px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .result-label { font-size: 10px; letter-spacing: 2px; color: var(--muted); text-transform: uppercase; font-weight: 700; margin-bottom: 6px; }
+  .result-address {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    color: var(--success);
+    word-break: break-all;
+    line-height: 1.6;
+    background: #00e67610;
+    border: 1px solid #00e67620;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    position: relative;
+  }
+  .result-key {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    color: var(--warn);
+    word-break: break-all;
+    line-height: 1.6;
+    background: #ff6b3510;
+    border: 1px solid #ff6b3520;
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    filter: blur(4px);
+    cursor: pointer;
+    transition: filter 0.3s;
+    user-select: none;
+  }
+  .result-key.revealed { filter: none; }
+  .reveal-hint { font-size: 11px; color: var(--muted); text-align: center; margin-bottom: 10px; }
+
+  .copy-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    margin-bottom: 6px;
+    transition: all 0.15s;
+  }
+  .copy-btn:active { background: var(--accent2); color: white; border-color: var(--accent2); }
+  .copy-btn.copied { background: var(--success); color: #000; border-color: var(--success); }
+
+  .result-meta {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+  }
+  .meta-pill {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-family: 'Space Mono', monospace;
+    color: var(--muted);
+  }
+  .meta-pill.rarity { border-color: var(--accent2); color: var(--accent2); }
+
+  /* ── 🌟 SURPRISE: DNA Fingerprint ── */
+  .dna-card {
+    display: none;
+    background: var(--card);
+    border: 1px solid #7b61ff30;
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 14px;
+    animation: slideUp 0.5s ease 0.2s both;
+  }
+  .dna-card.visible { display: block; }
+  .dna-title {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent2);
+    text-transform: uppercase;
+    font-weight: 700;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dna-subtitle { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  #dnaCanvas {
+    width: 100%;
+    height: 80px;
+    border-radius: 8px;
+    display: block;
+  }
+  .dna-traits {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-top: 12px;
+  }
+  .dna-trait {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px;
+    text-align: center;
+  }
+  .dna-trait-val { font-size: 16px; font-weight: 800; color: var(--accent2); }
+  .dna-trait-label { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* ── Error ── */
+  .error-msg {
+    display: none;
+    background: #ff6b3515;
+    border: 1px solid #ff6b3530;
+    border-radius: 8px;
+    padding: 10px 14px;
+    font-size: 12px;
+    color: var(--warn);
+    margin-bottom: 10px;
+    font-family: 'Space Mono', monospace;
+  }
+  .error-msg.visible { display: block; }
+
+  /* ── Free tier info ── */
+  .free-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+  }
+  .free-icon { font-size: 22px; }
+  .free-text { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .free-text strong { color: var(--text); }
+
+  /* ── Rarity badge big ── */
+  .rarity-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: linear-gradient(135deg, #7b61ff20, #00f5c415);
+    border: 1px solid var(--accent2);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 10px;
+  }
+  .rarity-score { font-size: 28px; font-weight: 800; color: var(--accent); font-family: 'Space Mono', monospace; }
+  .rarity-label { font-size: 11px; color: var(--muted); }
+  .rarity-stars { font-size: 18px; }
+
+  /* ── Lib loading overlay ── */
+  #loadingOverlay {
+    position: fixed; inset: 0;
+    background: var(--bg);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    transition: opacity 0.4s;
+  }
+  #loadingOverlay.hidden { opacity: 0; pointer-events: none; }
+  .loading-logo { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800; background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  .loading-bar-wrap { width: 160px; height: 3px; background: var(--surface); border-radius: 3px; overflow: hidden; }
+  .loading-bar { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 3px; animation: loadBar 1.5s ease-in-out infinite; }
+  @keyframes loadBar { 0%{width:0%} 50%{width:80%} 100%{width:100%} }
+  .loading-sub { font-size: 11px; color: var(--muted); font-family: 'Space Mono', monospace; }
+</style>
+</head>
+<body>
+
+<!-- Loading overlay -->
+<div id="loadingOverlay">
+  <div class="loading-logo">VanityGen</div>
+  <div class="loading-bar-wrap"><div class="loading-bar"></div></div>
+  <div class="loading-sub">Loading crypto engine...</div>
+</div>
+
+<div id="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">
+      VanityGen
+      <span>ULTIMATE</span>
+    </div>
+    <div class="tg-user" id="tgUser">
+      <div class="tg-avatar" id="tgAvatar">?</div>
+      <span id="tgName">Guest</span>
+    </div>
+  </div>
+
+  <!-- Tier tabs -->
+  <div class="tier-tabs">
+    <button class="tier-tab active" id="tabFree" onclick="switchTier('free')">
+      ⚡ Quick Wallet
+    </button>
+    <button class="tier-tab vanity" id="tabVanity" onclick="switchTier('vanity')">
+      🎯 Vanity
+      <span class="badge">PRO</span>
+    </button>
+  </div>
+
+  <!-- ══════════ FREE TIER ══════════ -->
+  <div id="panelFree">
+
+    <div class="free-info">
+      <div class="free-icon">⚡</div>
+      <div class="free-text">
+        <strong>Instant wallet generation.</strong><br>
+        Real keypair, zero waiting. Switch to Vanity for custom patterns.
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Choose Network</div>
+      <div class="network-grid">
+        <button class="net-btn selected" onclick="selectNet(this,'solana')" data-net="solana">
+          <div class="net-dot" style="background:#9945FF"></div> Solana
+        </button>
+        <button class="net-btn" onclick="selectNet(this,'base')" data-net="base">
+          <div class="net-dot" style="background:#0052FF"></div> Base
+        </button>
+        <button class="net-btn" onclick="selectNet(this,'optimism')" data-net="optimism">
+          <div class="net-dot" style="background:#FF0420"></div> Optimism
+        </button>
+        <button class="net-btn" onclick="selectNet(this,'ton')" data-net="ton">
+          <div class="net-dot" style="background:#0098EA"></div> TON
+        </button>
+      </div>
+    </div>
+
+    <div class="error-msg" id="freeError"></div>
+
+    <button class="btn-primary free-tier" id="btnFree" onclick="generateFree()">
+      <div class="btn-shine"></div>
+      ⚡ Generate Wallet
+    </button>
+
+    <div class="progress-card" id="freeProgress">
+      <div class="progress-spinner"></div>
+      <div class="progress-text">Generating keypair...</div>
+    </div>
+
+    <!-- Result (shared for free) -->
+    <div class="result-card" id="freeResult">
+      <div class="result-label">Public Address</div>
+      <div class="result-address" id="freeAddress"></div>
+      <button class="copy-btn" id="copyFreeAddr" onclick="copyText('freeAddress','copyFreeAddr')">📋 Copy Address</button>
+
+      <div class="result-label">Private Key <span style="color:var(--warn)">— tap to reveal</span></div>
+      <div class="result-key" id="freeKey" onclick="this.classList.toggle('revealed')"></div>
+      <button class="copy-btn" id="copyFreeKey" onclick="copyText('freeKey','copyFreeKey')">🔑 Copy Key</button>
+
+      <div class="result-meta" id="freeMeta"></div>
+    </div>
+
+    <!-- DNA Fingerprint -->
+    <div class="dna-card" id="freeDNA">
+      <div class="dna-title">🧬 Wallet DNA Fingerprint</div>
+      <div class="dna-subtitle">Every address has a unique genetic signature</div>
+      <canvas id="dnaCanvasFree" height="80"></canvas>
+      <div class="dna-traits" id="freeDNATraits"></div>
+    </div>
+
+  </div>
+
+  <!-- ══════════ VANITY TIER ══════════ -->
+  <div id="panelVanity" style="display:none">
+
+    <div class="card">
+      <div class="card-title">Network</div>
+      <div class="network-grid">
+        <button class="net-btn selected" onclick="selectVanityNet(this,'solana')" data-vnet="solana">
+          <div class="net-dot" style="background:#9945FF"></div> Solana
+        </button>
+        <button class="net-btn" onclick="selectVanityNet(this,'base')" data-vnet="base">
+          <div class="net-dot" style="background:#0052FF"></div> Base
+        </button>
+        <button class="net-btn" onclick="selectVanityNet(this,'optimism')" data-vnet="optimism">
+          <div class="net-dot" style="background:#FF0420"></div> Optimism
+        </button>
+        <button class="net-btn" onclick="selectVanityNet(this,'ton')" data-vnet="ton">
+          <div class="net-dot" style="background:#0098EA"></div> TON
+        </button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Vanity Pattern</div>
+
+      <label class="input-label">Your pattern</label>
+      <div class="input-wrap">
+        <input type="text" id="patternInput" maxlength="8"
+          placeholder="Moon"
+          oninput="onPatternInput()"
+          autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+        <span class="char-count" id="charCount">0/8</span>
+      </div>
+      <div class="input-hint" id="patternHint">Base58: A-Z, a-z, 1-9 (no 0 O I l)</div>
+
+      <div class="pos-grid" style="margin-top:14px">
+        <button class="pos-btn selected" onclick="selectPos(this,'prefix')" id="posPrefix">starts with</button>
+        <button class="pos-btn" onclick="selectPos(this,'contains')" id="posContains">contains</button>
+        <button class="pos-btn" onclick="selectPos(this,'suffix')" id="posSuffix">ends with</button>
+      </div>
+
+      <div class="diff-row">
+        <span class="diff-label">Difficulty</span>
+        <div class="diff-bar-wrap">
+          <div class="diff-bar" id="diffBar" style="width:0%;background:var(--success)"></div>
+        </div>
+        <span class="diff-val" id="diffVal">—</span>
+      </div>
+    </div>
+
+    <div class="error-msg" id="vanityError"></div>
+
+    <button class="btn-primary" id="btnVanity" onclick="generateVanity()">
+      <div class="btn-shine"></div>
+      🎯 Start Vanity Search
+    </button>
+
+    <div class="progress-card" id="vanityProgress">
+      <div class="progress-spinner"></div>
+      <div class="progress-text" id="vanityProgressText">Searching...</div>
+      <div class="progress-attempts" id="vanityAttempts">0</div>
+      <div class="progress-text">attempts</div>
+      <button class="btn-stop" onclick="stopSearch()">⏹ Stop Search</button>
+    </div>
+
+    <!-- Result -->
+    <div class="result-card" id="vanityResult">
+      <div class="rarity-banner">
+        <div>
+          <div class="rarity-label">RARITY SCORE</div>
+          <div class="rarity-score" id="rarityScore">—</div>
+          <div class="rarity-label">out of 999</div>
+        </div>
+        <div class="rarity-stars" id="rarityStars">⭐</div>
+      </div>
+
+      <div class="result-label">Vanity Address</div>
+      <div class="result-address" id="vanityAddress"></div>
+      <button class="copy-btn" id="copyVanityAddr" onclick="copyText('vanityAddress','copyVanityAddr')">📋 Copy Address</button>
+
+      <div class="result-label">Private Key <span style="color:var(--warn)">— tap to reveal</span></div>
+      <div class="result-key" id="vanityKey" onclick="this.classList.toggle('revealed')"></div>
+      <button class="copy-btn" id="copyVanityKey" onclick="copyText('vanityKey','copyVanityKey')">🔑 Copy Key</button>
+
+      <div class="result-meta" id="vanityMeta"></div>
+    </div>
+
+    <!-- DNA Fingerprint (vanity) -->
+    <div class="dna-card" id="vanityDNA">
+      <div class="dna-title">🧬 Wallet DNA Fingerprint</div>
+      <div class="dna-subtitle">Your vanity address has a unique genetic signature</div>
+      <canvas id="dnaCanvasVanity" height="80"></canvas>
+      <div class="dna-traits" id="vanityDNATraits"></div>
+    </div>
+
+  </div>
+
+</div><!-- /app -->
+
+<!-- Load crypto libs -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/tweetnacl/1.0.3/nacl-fast.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.umd.min.js"></script>
+
+<script>
+// ─── Telegram Mini App init ───────────────────────────────────────────────────
+const tg = window.Telegram?.WebApp;
+if (tg) {
+  tg.ready();
+  tg.expand();
+  tg.setHeaderColor('#0a0a0f');
+  tg.setBackgroundColor('#0a0a0f');
+  const user = tg.initDataUnsafe?.user;
+  if (user) {
+    document.getElementById('tgName').textContent = user.first_name || 'User';
+    document.getElementById('tgAvatar').textContent = (user.first_name || 'U')[0].toUpperCase();
+  }
+}
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let currentTier     = 'free';
+let selectedNetwork = 'solana';
+let vanityNetwork   = 'solana';
+let vanityPosition  = 'prefix';
+let stopFlag        = false;
+let attemptCount    = 0;
+let animInterval    = null;
+
+// ─── Lib ready ────────────────────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  // Wait for CDN scripts to finish, then verify
+  let checks = 0;
+  const verify = setInterval(() => {
+    checks++;
+    const naclOk   = !!window.nacl?.sign?.keyPair;
+    const ethersOk = !!window.ethers?.Wallet;
+
+    if (naclOk && ethersOk) {
+      clearInterval(verify);
+      document.getElementById('loadingOverlay').classList.add('hidden');
+    } else if (checks > 30) {
+      // 6 seconds passed — show anyway with warning
+      clearInterval(verify);
+      document.getElementById('loadingOverlay').classList.add('hidden');
+      if (!naclOk) {
+        document.getElementById('vanityError').textContent = '⚠️ tweetnacl failed to load. Check internet connection and refresh.';
+        document.getElementById('vanityError').classList.add('visible');
+        document.getElementById('freeError').textContent = '⚠️ tweetnacl failed to load. Refresh the page.';
+        document.getElementById('freeError').classList.add('visible');
+      }
+    }
+  }, 200);
+});
+
+// ─── Tier switch ──────────────────────────────────────────────────────────────
+function switchTier(tier) {
+  currentTier = tier;
+  document.getElementById('panelFree').style.display   = tier === 'free'   ? '' : 'none';
+  document.getElementById('panelVanity').style.display = tier === 'vanity' ? '' : 'none';
+  document.getElementById('tabFree').classList.toggle('active', tier === 'free');
+  document.getElementById('tabVanity').classList.toggle('active', tier === 'vanity');
+}
+
+// ─── Network selectors ────────────────────────────────────────────────────────
+function selectNet(btn, net) {
+  document.querySelectorAll('[data-net]').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  selectedNetwork = net;
+}
+
+function selectVanityNet(btn, net) {
+  document.querySelectorAll('[data-vnet]').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  vanityNetwork = net;
+  onPatternInput();
+}
+
+// ─── Pattern input ────────────────────────────────────────────────────────────
+function onPatternInput() {
+  const pat = document.getElementById('patternInput').value;
+  document.getElementById('charCount').textContent = pat.length + '/8';
+  const isEVM = vanityNetwork === 'base' || vanityNetwork === 'optimism';
+  document.getElementById('patternHint').textContent = isEVM
+    ? 'Hex only: 0-9, a-f'
+    : 'Base58: A-Z, a-z, 1-9 (no 0 O I l)';
+  updateDifficulty(pat);
+}
+
+function updateDifficulty(pat) {
+  if (!pat) {
+    document.getElementById('diffBar').style.width = '0%';
+    document.getElementById('diffVal').textContent = '—';
+    return;
+  }
+  const isEVM = vanityNetwork === 'base' || vanityNetwork === 'optimism';
+  const alpha = isEVM ? 16 : 58;
+  const est = Math.pow(alpha, pat.length);
+  const pct = Math.min(pat.length / 8 * 100, 100);
+  const color = pct < 40 ? 'var(--success)' : pct < 70 ? 'var(--accent)' : 'var(--warn)';
+  document.getElementById('diffBar').style.width = pct + '%';
+  document.getElementById('diffBar').style.background = color;
+  const label = est < 1e4 ? '~' + est.toLocaleString()
+              : est < 1e6 ? '~' + (est/1e3).toFixed(0) + 'K'
+              : est < 1e9 ? '~' + (est/1e6).toFixed(1) + 'M'
+              : '~' + (est/1e9).toFixed(1) + 'B';
+  document.getElementById('diffVal').textContent = label;
+}
+
+function selectPos(btn, pos) {
+  document.querySelectorAll('.pos-btn').forEach(b => b.classList.remove('selected'));
+  btn.classList.add('selected');
+  vanityPosition = pos;
+}
+
+// ─── Base58 encoder ───────────────────────────────────────────────────────────
+const B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
+function encodeBase58(bytes) {
+  let digits = [0];
+  for (let i = 0; i < bytes.length; i++) {
+    let c = bytes[i];
+    for (let j = 0; j < digits.length; j++) {
+      c += digits[j] << 8;
+      digits[j] = c % 58;
+      c = (c / 58) | 0;
+    }
+    while (c > 0) { digits.push(c % 58); c = (c / 58) | 0; }
+  }
+  let s = '';
+  for (let k = 0; bytes[k] === 0 && k < bytes.length - 1; k++) s += '1';
+  for (let q = digits.length - 1; q >= 0; q--) s += B58[digits[q]];
+  return s;
+}
+
+// ─── Rarity score ─────────────────────────────────────────────────────────────
+function calcRarity(address, attempts, patLen) {
+  let score = 30;
+  score += Math.min(patLen * 25, 200);
+  if (attempts < 2000)        score += 100;
+  else if (attempts < 20000)  score += 60;
+  else if (attempts < 200000) score += 20;
+  const repeats = (address.match(/(.)\1{2,}/g) || []).length;
+  score += repeats * 12;
+  return Math.min(score, 999);
+}
+
+function rarityToStars(score) {
+  if (score >= 800) return '⭐⭐⭐⭐⭐';
+  if (score >= 600) return '⭐⭐⭐⭐';
+  if (score >= 400) return '⭐⭐⭐';
+  if (score >= 200) return '⭐⭐';
+  return '⭐';
+}
+
+// ─── 🧬 DNA FINGERPRINT (Surprise Feature) ────────────────────────────────────
+// Derives a unique visual "genome" from any wallet address.
+// Each address produces a deterministic barcode + trait card.
+function drawDNA(canvasId, address) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.offsetWidth || canvas.parentElement.offsetWidth || 360;
+  canvas.width = W;
+  canvas.height = 80;
+
+  // Seed values from address characters
+  const chars = address.replace(/0x/i, '');
+  const seeds = chars.split('').map(c => parseInt(c, 36) || c.charCodeAt(0));
+
+  const bands = 64;
+  const bw = W / bands;
+
+  for (let i = 0; i < bands; i++) {
+    const seed = seeds[i % seeds.length];
+    const seed2 = seeds[(i * 3 + 7) % seeds.length];
+    const hue = (seed * 17 + seed2 * 5 + i * 4) % 360;
+    const sat = 60 + (seed % 40);
+    const lit = 35 + (seed2 % 35);
+    const height = 20 + ((seed + seed2) % 60);
+    const y = (80 - height) / 2;
+
+    ctx.fillStyle = `hsla(${hue},${sat}%,${lit}%,0.9)`;
+    ctx.fillRect(i * bw + 0.5, y, bw - 1, height);
+  }
+
+  // Overlay gradient
+  const grad = ctx.createLinearGradient(0, 0, W, 0);
+  grad.addColorStop(0, '#0a0a0f90');
+  grad.addColorStop(0.1, 'transparent');
+  grad.addColorStop(0.9, 'transparent');
+  grad.addColorStop(1, '#0a0a0f90');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, 80);
+}
+
+function getDNATraits(address) {
+  const clean = address.replace(/0x/i, '');
+  const nums = clean.split('').filter(c => /[0-9]/.test(c)).length;
+  const alpha = clean.length - nums;
+  const unique = new Set(clean).size;
+  const longest = (clean.match(/(.)\1+/g) || []).reduce((a, b) => a.length > b.length ? a : b, '');
+  const entropy = Math.round((unique / clean.length) * 100);
+  const balance = Math.round((alpha / clean.length) * 100);
+
+  return [
+    { val: unique,          label: 'Unique Chars' },
+    { val: entropy + '%',   label: 'Entropy' },
+    { val: longest.length || 1, label: 'Longest Run' },
+  ];
+}
+
+function renderDNA(canvasId, traitsId, address) {
+  requestAnimationFrame(() => drawDNA(canvasId, address));
+  const traits = getDNATraits(address);
+  const el = document.getElementById(traitsId);
+  el.innerHTML = traits.map(t => `
+    <div class="dna-trait">
+      <div class="dna-trait-val">${t.val}</div>
+      <div class="dna-trait-label">${t.label}</div>
+    </div>
+  `).join('');
+}
+
+// ─── FREE tier generation ─────────────────────────────────────────────────────
+async function generateFree() {
+  const btn = document.getElementById('btnFree');
+  const prog = document.getElementById('freeProgress');
+  const resCard = document.getElementById('freeResult');
+  const dnaCard = document.getElementById('freeDNA');
+  const errEl = document.getElementById('freeError');
+
+  errEl.classList.remove('visible');
+  resCard.classList.remove('visible');
+  dnaCard.classList.remove('visible');
+  prog.classList.add('visible');
+  btn.disabled = true;
+
+  await new Promise(r => setTimeout(r, 30)); // yield
+
+  try {
+    const _nacl  = window.nacl;
+    const _ethers = window.ethers;
+    if (!_nacl) throw new Error('Crypto library not loaded — refresh the page');
+
+    let address, privateKey, network = selectedNetwork;
+
+    if (network === 'solana') {
+      const seed = new Uint8Array(32);
+      crypto.getRandomValues(seed);
+      const kp = _nacl.sign.keyPair.fromSeed(seed);
+      address = encodeBase58(kp.publicKey);
+      privateKey = encodeBase58(seed);
+    } else if (network === 'base' || network === 'optimism') {
+      if (!_ethers) throw new Error('Ethers.js not loaded — refresh the page');
+      const w = _ethers.Wallet.createRandom();
+      address = w.address;
+      privateKey = w.privateKey;
+    } else { // TON
+      const seed = new Uint8Array(32);
+      crypto.getRandomValues(seed);
+      const kp = _nacl.sign.keyPair.fromSeed(seed);
+      const b64 = btoa(String.fromCharCode(...kp.publicKey)).replace(/[+/=]/g, '').slice(0, 46);
+      address = 'EQ' + b64;
+      privateKey = encodeBase58(seed);
+    }
+
+    document.getElementById('freeAddress').textContent = address;
+    document.getElementById('freeKey').textContent = privateKey;
+    document.getElementById('freeKey').classList.remove('revealed');
+
+    const netNames = { solana:'Solana', base:'Base', optimism:'Optimism', ton:'TON' };
+    document.getElementById('freeMeta').innerHTML = `
+      <div class="meta-pill">${netNames[network]}</div>
+      <div class="meta-pill">Instant</div>
+      <div class="meta-pill rarity">Rarity: 30/999</div>
+    `;
+
+    prog.classList.remove('visible');
+    resCard.classList.add('visible');
+    dnaCard.classList.add('visible');
+    renderDNA('dnaCanvasFree', 'freeDNATraits', address);
+
+  } catch(e) {
+    errEl.textContent = '❌ ' + e.message;
+    errEl.classList.add('visible');
+    prog.classList.remove('visible');
+  }
+  btn.disabled = false;
+}
+
+// ─── VANITY generation ────────────────────────────────────────────────────────
+async function generateVanity() {
+  const pat = document.getElementById('patternInput').value.trim();
+  const errEl = document.getElementById('vanityError');
+  errEl.classList.remove('visible');
+
+  // Validate
+  if (!pat || pat.length < 3) { showErr(errEl, 'Pattern must be at least 3 characters'); return; }
+  if (pat.length > 8)         { showErr(errEl, 'Pattern max 8 characters'); return; }
+  const isEVM = vanityNetwork === 'base' || vanityNetwork === 'optimism';
+  if (isEVM && !/^[0-9a-fA-F]+$/.test(pat)) { showErr(errEl, 'EVM: hex only (0-9, a-f)'); return; }
+  if (!isEVM && !/^[1-9A-HJ-NP-Za-km-z]+$/.test(pat)) { showErr(errEl, 'Solana/TON: Base58 only (no 0 O I l)'); return; }
+
+  document.getElementById('vanityResult').classList.remove('visible');
+  document.getElementById('vanityDNA').classList.remove('visible');
+  document.getElementById('vanityProgress').classList.add('visible');
+  document.getElementById('btnVanity').disabled = true;
+
+  stopFlag = false;
+  attemptCount = 0;
+  const patLower = pat.toLowerCase();
+
+  // Animate attempt counter
+  animInterval = setInterval(() => {
+    document.getElementById('vanityAttempts').textContent = attemptCount.toLocaleString();
+  }, 150);
+
+  const _nacl  = window.nacl;
+  const _ethers = window.ethers;
+
+  if (!_nacl)   { showErr(errEl, 'Crypto library not loaded. Refresh and try again.'); document.getElementById('vanityProgress').classList.remove('visible'); document.getElementById('btnVanity').disabled = false; clearInterval(animInterval); return; }
+  if (isEVM && !_ethers) { showErr(errEl, 'Ethers.js not loaded. Refresh and try again.'); document.getElementById('vanityProgress').classList.remove('visible'); document.getElementById('btnVanity').disabled = false; clearInterval(animInterval); return; }
+
+  const BATCH = isEVM ? 100 : 300;
+  const MAX   = 2_000_000;
+  let result  = null;
+
+  try {
+    for (let i = 0; i < MAX && !stopFlag; i++) {
+      // Yield to browser every BATCH iterations so UI stays responsive
+      if (i % BATCH === 0) await new Promise(r => setTimeout(r, 0));
+      if (stopFlag) break;
+
+      let address, privateKey, addrCheck;
+
+      if (vanityNetwork === 'solana') {
+        const seed = new Uint8Array(32);
+        crypto.getRandomValues(seed);
+        const kp = _nacl.sign.keyPair.fromSeed(seed);
+        address = encodeBase58(kp.publicKey);
+        privateKey = encodeBase58(seed);
+        addrCheck = address.toLowerCase();
+      } else if (isEVM) {
+        const w = _ethers.Wallet.createRandom();
+        address = w.address;
+        privateKey = w.privateKey;
+        addrCheck = address.toLowerCase().replace('0x','');
+      } else { // TON
+        const seed = new Uint8Array(32);
+        crypto.getRandomValues(seed);
+        const kp = _nacl.sign.keyPair.fromSeed(seed);
+        const b64 = btoa(String.fromCharCode(...kp.publicKey)).replace(/[+/=]/g, '').slice(0,46);
+        address = 'EQ' + b64;
+        privateKey = encodeBase58(seed);
+        addrCheck = address.toLowerCase();
+      }
+
+      attemptCount = i + 1;
+
+      const match =
+        vanityPosition === 'prefix'   ? addrCheck.startsWith(patLower) :
+        vanityPosition === 'suffix'   ? addrCheck.endsWith(patLower) :
+                                        addrCheck.includes(patLower);
+
+      if (match) {
+        result = { address, privateKey, attempts: i + 1 };
+        break;
+      }
+    }
+  } catch(e) {
+    showErr(errEl, e.message);
+  }
+
+  clearInterval(animInterval);
+  document.getElementById('vanityProgress').classList.remove('visible');
+  document.getElementById('btnVanity').disabled = false;
+
+  if (stopFlag) return;
+
+  if (!result) {
+    showErr(errEl, `No match in ${MAX.toLocaleString()} attempts. Try a shorter pattern.`);
+    return;
+  }
+
+  // Show result
+  const rarity = calcRarity(result.address, result.attempts, pat.length);
+  document.getElementById('rarityScore').textContent = rarity;
+  document.getElementById('rarityStars').textContent = rarityToStars(rarity);
+  document.getElementById('vanityAddress').textContent = result.address;
+  document.getElementById('vanityKey').textContent = result.privateKey;
+  document.getElementById('vanityKey').classList.remove('revealed');
+
+  const netNames = { solana:'Solana', base:'Base', optimism:'Optimism', ton:'TON' };
+  document.getElementById('vanityMeta').innerHTML = `
+    <div class="meta-pill">${netNames[vanityNetwork]}</div>
+    <div class="meta-pill">${result.attempts.toLocaleString()} attempts</div>
+    <div class="meta-pill">Pattern: ${pat}</div>
+  `;
+
+  document.getElementById('vanityResult').classList.add('visible');
+  document.getElementById('vanityDNA').classList.add('visible');
+  renderDNA('dnaCanvasVanity', 'vanityDNATraits', result.address);
+
+  // Telegram haptic feedback
+  if (tg?.HapticFeedback) tg.HapticFeedback.notificationOccurred('success');
+}
+
+function stopSearch() {
+  stopFlag = true;
+  clearInterval(animInterval);
+}
+
+// ─── Copy helper ──────────────────────────────────────────────────────────────
+function copyText(elId, btnId) {
+  const text = document.getElementById(elId).textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.getElementById(btnId);
+    const orig = btn.textContent;
+    btn.textContent = '✅ Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = orig; btn.classList.remove('copied'); }, 1800);
+  });
+}
+
+function showErr(el, msg) {
+  el.textContent = '❌ ' + msg;
+  el.classList.add('visible');
+}
+</script>
+</body>
+</html>
